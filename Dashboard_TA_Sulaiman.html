@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Riset Jurnal | K-Means Clustering</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#0F172A', /* Slate 900 untuk Sidebar */
+                        brandActive: '#1E293B', /* Slate 800 */
+                        cluster0: '#3B82F6', /* Blue 500 */
+                        cluster1: '#F97316', /* Orange 500 */
+                        bgSoft: '#F8FAFC' /* Slate 50 */
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F8FAFC;
+            color: #334155;
+        }
+        
+        /* Animasi Fade In */
+        .fade-in { animation: fadeIn 0.5s ease-in-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Logic SPA untuk Tableau */
+        .tab-container { position: relative; width: 100%; }
+        .tab-hidden {
+            position: absolute; top: 0; left: 0; width: 100%; height: 0;
+            overflow: hidden; visibility: hidden; opacity: 0; pointer-events: none;
+        }
+        .tab-active {
+            position: relative; width: 100%; height: auto;
+            overflow: visible; visibility: visible; opacity: 1; pointer-events: auto;
+        }
+        .tableau-placeholder { width: 100%; position: relative; display: flex; justify-content: center; }
+
+        /* Styling Active Nav Button Sidebar */
+        .nav-btn { transition: all 0.2s ease; border-left: 4px solid transparent; }
+        .nav-active {
+            background-color: #1E293B; /* Slate 800 */
+            color: #ffffff;
+            border-left: 4px solid #3B82F6; /* Aksen Biru di kiri */
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden antialiased">
+
+    <aside class="w-64 bg-brand flex flex-col justify-between hidden md:flex z-10 shadow-xl text-slate-300">
+        <div>
+            <div class="h-20 flex items-center px-6 border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-blue-500/30">
+                        BI
+                    </div>
+                    <h1 class="text-lg font-bold text-white leading-tight">Dashboard<br><span class="text-xs font-medium text-slate-400 font-normal">Riset Jurnal Spasial</span></h1>
+                </div>
+            </div>
+            
+            <div class="px-6 mt-6 mb-2">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Menu Analisis</p>
+            </div>
+
+            <nav class="flex flex-col gap-1 px-3" id="nav-menu">
+                <button onclick="switchTab('menu1')" id="btn-menu1" class="nav-btn nav-active text-left px-4 py-3 rounded-lg text-sm hover:text-white hover:bg-brandActive flex items-center gap-3">
+                     Pemetaan Klaster
+                </button>
+                <button onclick="switchTab('menu2')" id="btn-menu2" class="nav-btn text-slate-400 text-left px-4 py-3 rounded-lg text-sm hover:text-white hover:bg-brandActive flex items-center gap-3">
+                     Populasi Ternak
+                </button>
+                <button onclick="switchTab('menu3')" id="btn-menu3" class="nav-btn text-slate-400 text-left px-4 py-3 rounded-lg text-sm hover:text-white hover:bg-brandActive flex items-center gap-3">
+                     Analisis Produksi
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-6 border-t border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold border border-slate-600">
+                    SS
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-white">Sulaiman Savero S.</p>
+                    <p class="text-xs text-slate-400">Peneliti</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-y-auto relative">
+        
+        <header class="md:hidden bg-white h-16 border-b border-gray-200 flex items-center px-4 sticky top-0 z-20 shadow-sm">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-white font-bold text-xs">BI</div>
+                <h1 class="text-md font-bold text-slate-800">Dashboard</h1>
+            </div>
+            <select onchange="switchTab(this.value)" class="ml-auto bg-slate-50 border border-slate-200 text-sm text-slate-700 font-medium rounded-md px-3 py-1.5 focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="menu1">📍 Pemetaan Klaster</option>
+                <option value="menu2">🐄 Populasi Ternak</option>
+                <option value="menu3">📈 Analisis Produksi</option>
+            </select>
+        </header>
+
+        <div class="flex-1 p-4 md:p-8 lg:p-10 w-full max-w-7xl mx-auto tab-container">
+            
+            <section id="menu1" class="tab-content tab-active fade-in">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2 tracking-tight">Pemetaan & Karakteristik Klaster</h2>
+                    <p class="text-slate-500 text-sm md:text-base max-w-3xl">Validasi hasil algoritma K-Means secara spasial dan statistik untuk mengetahui persebaran wilayah potensial.</p>
+                </header>
+                
+                <div class="flex flex-col gap-8">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Peta Sebaran Klaster</h3>
+                                <p class="text-sm text-slate-500">Visualisasi geografis pembagian wilayah Klaster 0 (Biru) dan Klaster 1 (Oranye).</p>
+                            </div>
+                            <span class="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-semibold">Spasial</span>
+                        </div>
+                        <div class="tableau-placeholder">
+                            <div class='tableauPlaceholder' id='viz1782807891339' style='position: relative; width: 100%;'>
+                                <noscript><a href='#'><img alt='Peta Cluster ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-PETACLUSTER/PetaCluster/1_rss.png' style='border: none' /></a></noscript>
+                                <object class='tableauViz' style='display:none;'>
+                                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                    <param name='embed_code_version' value='3' /> 
+                                    <param name='site_root' value='' />
+                                    <param name='name' value='visualisasiTAVERO-PETACLUSTER/PetaCluster' />
+                                    <param name='tabs' value='no' />
+                                    <param name='toolbar' value='yes' />
+                                    <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-PETACLUSTER/PetaCluster/1.png' /> 
+                                    <param name='animate_transition' value='yes' />
+                                    <param name='display_static_image' value='yes' />
+                                    <param name='display_spinner' value='yes' />
+                                    <param name='display_overlay' value='yes' />
+                                    <param name='display_count' value='yes' />
+                                    <param name='language' value='en-US' />
+                                </object>
+                            </div>
+                            <script type='text/javascript'>
+                                var divElement = document.getElementById('viz1782807891339');
+                                var vizElement = divElement.getElementsByTagName('object')[0];
+                                vizElement.style.width='100%';
+                                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                var scriptElement = document.createElement('script');
+                                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                            </script>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Analisis Pertumbuhan (Scatter Plot)</h3>
+                                <p class="text-sm text-slate-500">Korelasi dan sebaran data statistik masing-masing variabel penelitian.</p>
+                            </div>
+                            <span class="px-3 py-1 bg-purple-50 text-purple-600 rounded-full text-xs font-semibold">Statistik</span>
+                        </div>
+                        <div class="tableau-placeholder">
+                            <div class='tableauPlaceholder' id='viz1782808282993' style='position: relative; width: 100%;'>
+                                <noscript><a href='#'><img alt='Analisis Growth ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-ANALISISGROWTH/AnalisisGrowth/1_rss.png' style='border: none' /></a></noscript>
+                                <object class='tableauViz' style='display:none;'>
+                                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                    <param name='embed_code_version' value='3' /> 
+                                    <param name='site_root' value='' />
+                                    <param name='name' value='visualisasiTAVERO-ANALISISGROWTH/AnalisisGrowth' />
+                                    <param name='tabs' value='no' />
+                                    <param name='toolbar' value='yes' />
+                                    <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-ANALISISGROWTH/AnalisisGrowth/1.png' /> 
+                                    <param name='animate_transition' value='yes' />
+                                    <param name='display_static_image' value='yes' />
+                                    <param name='display_spinner' value='yes' />
+                                    <param name='display_overlay' value='yes' />
+                                    <param name='display_count' value='yes' />
+                                    <param name='language' value='en-US' />
+                                </object>
+                            </div>
+                            <script type='text/javascript'>
+                                var divElement = document.getElementById('viz1782808282993');
+                                var vizElement = divElement.getElementsByTagName('object')[0];
+                                vizElement.style.width='100%';
+                                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                var scriptElement = document.createElement('script');
+                                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                            </script>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="menu2" class="tab-content tab-hidden">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2 tracking-tight">Analisis Populasi Ternak</h2>
+                    <p class="text-slate-500 text-sm md:text-base max-w-3xl">Distribusi dan perbandingan komprehensif jumlah populasi hewan ternak per klaster.</p>
+                </header>
+                
+                <div class="flex flex-col gap-8">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Rekap Total Populasi & Pertumbuhan</h3>
+                                <p class="text-sm text-slate-500">Gambaran makro tingkat populasi ternak antar klaster.</p>
+                            </div>
+                            <span class="px-3 py-1 bg-green-50 text-green-600 rounded-full text-xs font-semibold">Agregat</span>
+                        </div>
+                        <div class="tableau-placeholder">
+                            <div class='tableauPlaceholder' id='viz1782808331971' style='position: relative; width: 100%;'>
+                                <noscript><a href='#'><img alt='Total Populasi &amp; Pertumbuhan ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TotalPopulasiPertumbuhan/TotalPopulasiPertumbuhan/1_rss.png' style='border: none' /></a></noscript>
+                                <object class='tableauViz' style='display:none;'>
+                                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                    <param name='embed_code_version' value='3' /> 
+                                    <param name='site_root' value='' />
+                                    <param name='name' value='visualisasiTAVERO-TotalPopulasiPertumbuhan/TotalPopulasiPertumbuhan' />
+                                    <param name='tabs' value='no' />
+                                    <param name='toolbar' value='yes' />
+                                    <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TotalPopulasiPertumbuhan/TotalPopulasiPertumbuhan/1.png' /> 
+                                    <param name='animate_transition' value='yes' />
+                                    <param name='display_static_image' value='yes' />
+                                    <param name='display_spinner' value='yes' />
+                                    <param name='display_overlay' value='yes' />
+                                    <param name='display_count' value='yes' />
+                                    <param name='language' value='en-US' />
+                                </object>
+                            </div>
+                            <script type='text/javascript'>
+                                var divElement = document.getElementById('viz1782808331971');
+                                var vizElement = divElement.getElementsByTagName('object')[0];
+                                vizElement.style.width='100%';
+                                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                var scriptElement = document.createElement('script');
+                                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                            </script>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Distribusi Populasi Ternak</h3>
+                                <p class="text-sm text-slate-500">Perbandingan jumlah populasi secara mendetail menggunakan variasi grafik yang lebih interaktif.</p>
+                            </div>
+                            <span class="px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-xs font-semibold">Distribusi</span>
+                        </div>
+                        <div class="tableau-placeholder">
+                            <div class='tableauPlaceholder' id='viz1782808382673' style='position: relative; width: 100%;'>
+                                <noscript><a href='#'><img alt='Populasi Ternak ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-PopulasiTernak/PopulasiTernak/1_rss.png' style='border: none' /></a></noscript>
+                                <object class='tableauViz' style='display:none;'>
+                                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                    <param name='embed_code_version' value='3' /> 
+                                    <param name='site_root' value='' />
+                                    <param name='name' value='visualisasiTAVERO-PopulasiTernak/PopulasiTernak' />
+                                    <param name='tabs' value='no' />
+                                    <param name='toolbar' value='yes' />
+                                    <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-PopulasiTernak/PopulasiTernak/1.png' /> 
+                                    <param name='animate_transition' value='yes' />
+                                    <param name='display_static_image' value='yes' />
+                                    <param name='display_spinner' value='yes' />
+                                    <param name='display_overlay' value='yes' />
+                                    <param name='display_count' value='yes' />
+                                    <param name='language' value='en-US' />
+                                </object>
+                            </div>
+                            <script type='text/javascript'>
+                                var divElement = document.getElementById('viz1782808382673');
+                                var vizElement = divElement.getElementsByTagName('object')[0];
+                                vizElement.style.width='100%';
+                                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                var scriptElement = document.createElement('script');
+                                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                            </script>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="menu3" class="tab-content tab-hidden">
+                <header class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2 tracking-tight">Analisis & Tren Produksi (2020-2023)</h2>
+                    <p class="text-slate-500 text-sm md:text-base max-w-3xl">Membuktikan hipotesis bahwa populasi tinggi tidak selalu sejalan dengan tingkat produksi yang optimal.</p>
+                </header>
+                
+                <div class="flex flex-col gap-6">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-2">
+                        <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-bold text-slate-800">Perbandingan Output Produksi</h3>
+                                <p class="text-sm text-slate-500">Komparasi langsung antara volume produksi daging dan telur secara keseluruhan.</p>
+                            </div>
+                        </div>
+                        <div class="tableau-placeholder">
+                            <div class='tableauPlaceholder' id='viz1782808500667' style='position: relative; width: 100%;'>
+                                <noscript><a href='#'><img alt='Produksi Daging &amp; Telur ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-ProduksiDagingTelur/ProduksiDagingTelur/1_rss.png' style='border: none' /></a></noscript>
+                                <object class='tableauViz' style='display:none;'>
+                                    <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                    <param name='embed_code_version' value='3' /> 
+                                    <param name='site_root' value='' />
+                                    <param name='name' value='visualisasiTAVERO-ProduksiDagingTelur/ProduksiDagingTelur' />
+                                    <param name='tabs' value='no' />
+                                    <param name='toolbar' value='yes' />
+                                    <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-ProduksiDagingTelur/ProduksiDagingTelur/1.png' /> 
+                                    <param name='animate_transition' value='yes' />
+                                    <param name='display_static_image' value='yes' />
+                                    <param name='display_spinner' value='yes' />
+                                    <param name='display_overlay' value='yes' />
+                                    <param name='display_count' value='yes' />
+                                    <param name='language' value='en-US' />
+                                </object>
+                            </div>
+                            <script type='text/javascript'>
+                                var divElement = document.getElementById('viz1782808500667');
+                                var vizElement = divElement.getElementsByTagName('object')[0];
+                                vizElement.style.width='100%';
+                                vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                var scriptElement = document.createElement('script');
+                                scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                            </script>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full">
+                            <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-bold text-slate-800">Tren Daging (Tahunan)</h3>
+                                    <p class="text-xs text-slate-500">Pergerakan produksi daging dari waktu ke waktu.</p>
+                                </div>
+                                <span class="px-2 py-1 bg-rose-50 text-rose-600 rounded text-[10px] font-bold uppercase tracking-wider">Time-Series</span>
+                            </div>
+                            <div class="tableau-placeholder flex-1">
+                                <div class='tableauPlaceholder' id='viz1782809575453' style='position: relative; width: 100%;'>
+                                    <noscript><a href='#'><img alt='Tren Produksi Daging Tahunan ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TrenProduksiDagingtahunan/TrenProduksiDagingTahunan/1_rss.png' style='border: none' /></a></noscript>
+                                    <object class='tableauViz' style='display:none;'>
+                                        <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                        <param name='embed_code_version' value='3' /> 
+                                        <param name='site_root' value='' />
+                                        <param name='name' value='visualisasiTAVERO-TrenProduksiDagingtahunan/TrenProduksiDagingTahunan' />
+                                        <param name='tabs' value='no' />
+                                        <param name='toolbar' value='yes' />
+                                        <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TrenProduksiDagingtahunan/TrenProduksiDagingTahunan/1.png' /> 
+                                        <param name='animate_transition' value='yes' />
+                                        <param name='display_static_image' value='yes' />
+                                        <param name='display_spinner' value='yes' />
+                                        <param name='display_overlay' value='yes' />
+                                        <param name='display_count' value='yes' />
+                                        <param name='language' value='en-US' />
+                                        <param name='filter' value='publish=yes' />
+                                    </object>
+                                </div>
+                                <script type='text/javascript'>
+                                    var divElement = document.getElementById('viz1782809575453');
+                                    var vizElement = divElement.getElementsByTagName('object')[0];
+                                    vizElement.style.width='100%';
+                                    vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                    var scriptElement = document.createElement('script');
+                                    scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                    vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                                </script>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full">
+                            <div class="mb-4 pb-4 border-b border-slate-100 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-bold text-slate-800">Tren Telur (Tahunan)</h3>
+                                    <p class="text-xs text-slate-500">Pergerakan produksi telur dari waktu ke waktu.</p>
+                                </div>
+                                <span class="px-2 py-1 bg-amber-50 text-amber-600 rounded text-[10px] font-bold uppercase tracking-wider">Time-Series</span>
+                            </div>
+                            <div class="tableau-placeholder flex-1">
+                                <div class='tableauPlaceholder' id='viz1782808575325' style='position: relative; width: 100%;'>
+                                    <noscript><a href='#'><img alt='Tren Produksi Telur Tahunan ' src='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TrenProduksiTelurtahunan/TrenProduksiTelurTahunan/1_rss.png' style='border: none' /></a></noscript>
+                                    <object class='tableauViz' style='display:none;'>
+                                        <param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> 
+                                        <param name='embed_code_version' value='3' /> 
+                                        <param name='site_root' value='' />
+                                        <param name='name' value='visualisasiTAVERO-TrenProduksiTelurtahunan/TrenProduksiTelurTahunan' />
+                                        <param name='tabs' value='no' />
+                                        <param name='toolbar' value='yes' />
+                                        <param name='static_image' value='https://public.tableau.com/static/images/vi/visualisasiTAVERO-TrenProduksiTelurtahunan/TrenProduksiTelurTahunan/1.png' /> 
+                                        <param name='animate_transition' value='yes' />
+                                        <param name='display_static_image' value='yes' />
+                                        <param name='display_spinner' value='yes' />
+                                        <param name='display_overlay' value='yes' />
+                                        <param name='display_count' value='yes' />
+                                        <param name='language' value='en-US' />
+                                    </object>
+                                </div>
+                                <script type='text/javascript'>
+                                    var divElement = document.getElementById('viz1782808575325');
+                                    var vizElement = divElement.getElementsByTagName('object')[0];
+                                    vizElement.style.width='100%';
+                                    vizElement.style.height=(divElement.offsetWidth*0.75)+'px';
+                                    var scriptElement = document.createElement('script');
+                                    scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
+                                    vizElement.parentNode.insertBefore(scriptElement, vizElement);
+                                </script>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <footer class="mt-auto py-6 text-center text-sm text-slate-400 border-t border-slate-200 bg-white">
+            <p>Dashboard Riset Jurnal Spasial | Dibuat oleh Sulaiman Savero Sagi &copy; 2026</p>
+        </footer>
+
+    </main>
+
+    <script>
+        function switchTab(tabId) {
+            const contents = document.querySelectorAll('.tab-content');
+            contents.forEach(content => {
+                content.classList.remove('tab-active', 'fade-in');
+                content.classList.add('tab-hidden');
+            });
+
+            const targetContent = document.getElementById(tabId);
+            if (targetContent) {
+                targetContent.classList.remove('tab-hidden');
+                targetContent.classList.add('tab-active');
+                
+                setTimeout(() => {
+                    targetContent.classList.add('fade-in');
+                }, 10);
+                
+                // Memicu trigger event resize untuk Tableau
+                window.dispatchEvent(new Event('resize'));
+            }
+
+            // Ubah class menu aktif untuk Sidebar (Desktop)
+            const buttons = document.querySelectorAll('.nav-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('nav-active');
+                btn.classList.add('text-slate-400');
+            });
+
+            const targetBtn = document.getElementById('btn-' + tabId);
+            if (targetBtn) {
+                targetBtn.classList.remove('text-slate-400');
+                targetBtn.classList.add('nav-active');
+            }
+        }
+    </script>
+</body>
+</html>
